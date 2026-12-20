@@ -1,0 +1,8 @@
+node_modules/
+.next/
+out/
+.env*.local
+data/tableflow-store.json
+data/*.tmp
+*.log
+next-env.d.ts
