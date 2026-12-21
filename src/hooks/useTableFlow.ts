@@ -1,6 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  fetchStoreSnapshot,
+  IS_STATIC_DEMO,
+  subscribeStaticUpdates,
+} from "@/lib/clientStore";
 import type { TableFlowStore } from "@/lib/types";
 
 interface UseTableFlowResult {
@@ -26,11 +31,7 @@ export function useTableFlow(pollIntervalMs = 2500): UseTableFlowResult {
     }
     inFlight.current = true;
     try {
-      const res = await fetch("/api/state", { cache: "no-store" });
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-      const json = (await res.json()) as TableFlowStore;
+      const json = await fetchStoreSnapshot();
       setData(json);
       setError(null);
       setLastSyncedAt(Date.now());
@@ -47,23 +48,30 @@ export function useTableFlow(pollIntervalMs = 2500): UseTableFlowResult {
   }, []);
 
   useEffect(() => {
-    fetchState();
+    void fetchState();
 
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
-        fetchState();
-      }
-    }, pollIntervalMs);
+    const unsubscribe = subscribeStaticUpdates(() => {
+      void fetchState();
+    });
+
+    const timer = IS_STATIC_DEMO
+      ? null
+      : window.setInterval(() => {
+          if (document.visibilityState === "visible") {
+            void fetchState();
+          }
+        }, pollIntervalMs);
 
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
-        fetchState();
+        void fetchState();
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
-      window.clearInterval(timer);
+      unsubscribe();
+      if (timer !== null) window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [fetchState, pollIntervalMs]);

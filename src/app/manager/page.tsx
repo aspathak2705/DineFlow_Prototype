@@ -17,6 +17,11 @@ import {
   XCircle,
 } from "lucide-react";
 import { useTableFlow } from "@/hooks/useTableFlow";
+import {
+  patchMenuEntity,
+  patchOrderStatus,
+  patchRestaurantProfile,
+} from "@/lib/clientStore";
 import { formatElapsed, formatINR, formatTime } from "@/lib/format";
 import type { Order, OrderStatus } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
@@ -84,18 +89,18 @@ export default function ManagerDashboardPage() {
   ) {
     setBusyId(orderId);
     try {
-      const res = await fetch(`/api/orders/${orderId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, role: "manager", rejectionReason }),
-      });
-      const json = (await res.json()) as { error?: string; order?: Order };
+      const res = await patchOrderStatus(
+        orderId,
+        status,
+        "manager",
+        rejectionReason
+      );
       if (!res.ok) {
-        showToast(json.error || "Status update failed.");
+        showToast(res.error);
         return false;
       }
       await refresh();
-      showToast(`${json.order?.orderNumber ?? "Order"} → ${status.toUpperCase()}`);
+      showToast(`${res.order.orderNumber} → ${status.toUpperCase()}`);
       return true;
     } catch {
       showToast("Network error while updating order.");
@@ -127,18 +132,14 @@ export default function ManagerDashboardPage() {
     e.preventDefault();
     setSavingRest(true);
     try {
-      const res = await fetch("/api/restaurant", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: restName,
-          description: restDesc,
-          phone: restPhone,
-          address: restAddress,
-          hours: restHours,
-        }),
+      const ok = await patchRestaurantProfile({
+        name: restName,
+        description: restDesc,
+        phone: restPhone,
+        address: restAddress,
+        hours: restHours,
       });
-      if (!res.ok) throw new Error("Failed");
+      if (!ok) throw new Error("Failed");
       await refresh();
       showToast("Restaurant profile updated.");
     } catch {
@@ -151,12 +152,12 @@ export default function ManagerDashboardPage() {
   async function toggleItemAvailability(id: string, nextAvailable: boolean) {
     setBusyId(id);
     try {
-      const res = await fetch("/api/menu", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "item", id, available: nextAvailable }),
+      const ok = await patchMenuEntity({
+        type: "item",
+        id,
+        available: nextAvailable,
       });
-      if (!res.ok) throw new Error("Failed");
+      if (!ok) throw new Error("Failed");
       await refresh();
       showToast(nextAvailable ? "Item marked Available." : "Item marked Sold Out.");
     } catch {
@@ -176,12 +177,8 @@ export default function ManagerDashboardPage() {
     const pricePaise = Math.round(rupees * 100);
     setBusyId(id);
     try {
-      const res = await fetch("/api/menu", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "item", id, pricePaise }),
-      });
-      if (!res.ok) throw new Error("Failed");
+      const ok = await patchMenuEntity({ type: "item", id, pricePaise });
+      if (!ok) throw new Error("Failed");
       await refresh();
       showToast(`Price updated to ${formatINR(pricePaise)}.`);
     } catch {
@@ -194,12 +191,8 @@ export default function ManagerDashboardPage() {
   async function toggleCategoryVisibility(id: string, visible: boolean) {
     setBusyId(id);
     try {
-      const res = await fetch("/api/menu", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "category", id, visible }),
-      });
-      if (!res.ok) throw new Error("Failed");
+      const ok = await patchMenuEntity({ type: "category", id, visible });
+      if (!ok) throw new Error("Failed");
       await refresh();
       showToast(visible ? "Category visible on menu." : "Category hidden.");
     } catch {

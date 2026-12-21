@@ -11,6 +11,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useTableFlow } from "@/hooks/useTableFlow";
+import { patchOrderStatus } from "@/lib/clientStore";
 import { formatElapsed, formatTime } from "@/lib/format";
 import type { Order, OrderStatus } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
@@ -43,18 +44,13 @@ export default function KitchenDisplayPage() {
   async function updateKitchenStatus(orderId: string, status: OrderStatus) {
     setBusyId(orderId);
     try {
-      const res = await fetch(`/api/orders/${orderId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, role: "kitchen" }),
-      });
-      const json = (await res.json()) as { error?: string; order?: Order };
+      const res = await patchOrderStatus(orderId, status, "kitchen");
       if (!res.ok) {
-        showToast(json.error || "Could not update ticket.");
+        showToast(res.error);
         return;
       }
       await refresh();
-      showToast(`${json.order?.orderNumber ?? "Ticket"} → ${status.toUpperCase()}`);
+      showToast(`${res.order.orderNumber} → ${status.toUpperCase()}`);
     } catch {
       showToast("Network error. Retry.");
     } finally {

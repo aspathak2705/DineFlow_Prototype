@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { TagPill } from "@/components/ui/Badge";
 import { useTableFlow } from "@/hooks/useTableFlow";
+import { IS_STATIC_DEMO, resetDemoState } from "@/lib/clientStore";
 
 const WALKTHROUGH_STEPS = [
   { num: "01", title: "Scan QR", desc: "Open Table 04 menu on phone or browser." },
@@ -36,7 +37,8 @@ export default function DemoPage() {
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      setBaseUrl(window.location.origin);
+      const suffix = IS_STATIC_DEMO ? "/DineFlow_Prototype" : "";
+      setBaseUrl(`${window.location.origin}${suffix}`);
     }
   }, []);
 
@@ -64,8 +66,8 @@ export default function DemoPage() {
     setResetting(true);
     setResetMsg(null);
     try {
-      const res = await fetch("/api/reset", { method: "POST" });
-      if (!res.ok) throw new Error("Failed");
+      const ok = await resetDemoState();
+      if (!ok) throw new Error("Failed");
       await refresh();
       setResetMsg("Demo data reset to fresh seeded state.");
     } catch {
@@ -397,8 +399,9 @@ export default function DemoPage() {
 
         <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t-2 border-cocoa/20 pt-5 text-xs font-semibold text-cocoa/70">
           <span>
-            TableFlow Pilot Prototype 0.1 · Local JSON store with 2.5s live
-            polling (no cloud creds required)
+            {IS_STATIC_DEMO
+              ? "TableFlow Pilot Prototype 0.1 · Static GitHub Pages demo (syncs across tabs in this browser via localStorage + BroadcastChannel; not across separate devices)"
+              : "TableFlow Pilot Prototype 0.1 · Local JSON store with 2.5s live polling (no cloud creds required)"}
           </span>
           <span>Payment flows are demo/unpaid only.</span>
         </footer>
